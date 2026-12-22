@@ -11,9 +11,9 @@ export default async function handler(req, res) {
   const body = req.body;
   const session = body.session || {};
   const state = body.state?.session || {};
-  const command = body.request?.command || "";
+  const command = (body.request?.command || "").trim();
 
-  const answer = async (text, responseId = null) => {
+  const answer = (text, responseId = null) => {
     return res.status(200).json({
       version: "1.0",
       response: {
@@ -30,28 +30,34 @@ export default async function handler(req, res) {
     return answer("Привет! Я ChatGPT. О чём поговорим?");
   }
 
-  if (!command.trim()) {
+  if (!command) {
     return answer("Я слушаю тебя. Что хочешь узнать?");
   }
 
   const controller = new AbortController();
-
-  // Максимальное время ожидания OpenAI: 4 секунды
-  const timeout = setTimeout(() => controller.abort(), 4000);
+  const timeout = setTimeout(() => controller.abort(), 3900);
 
   try {
+    const isContinue = /^(продолжи|продолжай|дальше|расскажи подробнее|ещё)$/i.test(command);
+
     const payload = {
       model: "gpt-6-luna",
       instructions:
-        "Ты ChatGPT, голосовой помощник OpenAI. " +
-        "Отвечай на русском языке, естественно и дружелюбно. " +
-        "Давай содержательные и подробные ответы, если вопрос этого требует. " +
-        "Не обрывай объяснения слишком рано. " +
-        "Не используй Markdown, списки со специальной разметкой и эмодзи. " +
-        "Пиши так, чтобы ответ было удобно слушать голосом.",
+        "Ты ChatGPT, голосовой помощник. " +
+        "Отвечай на русском языке естественно и дружелюбно. " +
+        "Отвечай содержательно, но учитывай ограничение времени голосового ответа. " +
+        "Обычно используй 2-5 предложений. " +
+        "Если вопрос требует подробного объяснения, дай первую законченную часть. " +
+        "Не обрывай предложения и не перечисляй слишком много деталей. " +
+        "Если пользователь говорит продолжи, продолжай предыдущую мысль. " +
+        "Не используй Markdown, таблицы и специальные символы. " +
+        "Текст должен быть удобен для произношения.",
 
-      input: command,
-      max_output_tokens: 500
+      input: isContinue
+        ? "Продолжи предыдущий ответ подробнее, не повторяя уже сказанное."
+        : command,
+
+      max_output_tokens: 300
     };
 
     if (state.response_id) {
@@ -88,11 +94,11 @@ export default async function handler(req, res) {
       return answer("Не удалось сформировать ответ.");
     }
 
-    return answer(text.slice(0, 1000), data.id);
+    return answer(text, data.id);
 
   } catch (error) {
     return answer(
-      "ChatGPT сейчас отвечает слишком долго. Попробуй ещё раз."
+      "Ответ формируется слишком долго. Попробуй задать вопрос немного короче."
     );
   } finally {
     clearTimeout(timeout);
