@@ -44,7 +44,7 @@ export default async function handler(req, res) {
     );
 
     const payload = {
-      model: "gpt-4.1-mini",
+      model: "gpt-6-luna",
       instructions:
         "Ты голосовой помощник ChatGPT. " +
         "Отвечай на русском языке, естественно, " +
