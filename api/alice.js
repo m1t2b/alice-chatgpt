@@ -37,7 +37,7 @@ export default async function handler(req, res) {
   const controller = new AbortController();
 
   // Максимальное время ожидания OpenAI: 4 секунды
-  const timeout = setTimeout(() => controller.abort(), 4400);
+  const timeout = setTimeout(() => controller.abort(), 4000);
 
   try {
     const payload = {
