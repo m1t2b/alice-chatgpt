@@ -27,33 +27,31 @@ export default async function handler(req, res) {
   };
 
   if (session.new) {
-    return answer(
-      "Привет! Я ChatGPT. О чём поговорим?"
-    );
+    return answer("Привет! Я ChatGPT. О чём поговорим?");
   }
 
   if (!command.trim()) {
     return answer("Я слушаю тебя. Что хочешь узнать?");
   }
 
-  try {
-    const controller = new AbortController();
-    const timeout = setTimeout(
-      () => controller.abort(),
-      3400
-    );
+  const controller = new AbortController();
 
+  // Максимальное время ожидания OpenAI: 4 секунды
+  const timeout = setTimeout(() => controller.abort(), 4400);
+
+  try {
     const payload = {
       model: "gpt-6-luna",
       instructions:
-  "Ты ChatGPT, голосовой помощник OpenAI. " +
-  "Отвечай на русском языке, естественно и дружелюбно. " +
-  "Если спрашивают о модели, называй фактическую модель, " +
-  "указанную в настройке API, не выдумывай другие версии. " +
-  "Не используй Markdown. Отвечай кратко, " +
-  "чтобы ответы удобно было слушать.",
+        "Ты ChatGPT, голосовой помощник OpenAI. " +
+        "Отвечай на русском языке, естественно и дружелюбно. " +
+        "Давай содержательные и подробные ответы, если вопрос этого требует. " +
+        "Не обрывай объяснения слишком рано. " +
+        "Не используй Markdown, списки со специальной разметкой и эмодзи. " +
+        "Пиши так, чтобы ответ было удобно слушать голосом.",
+
       input: command,
-      max_output_tokens: 180
+      max_output_tokens: 500
     };
 
     if (state.response_id) {
@@ -66,15 +64,12 @@ export default async function handler(req, res) {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "Authorization":
-            `Bearer ${process.env.OPENAI_API_KEY}`
+          "Authorization": `Bearer ${process.env.OPENAI_API_KEY}`
         },
         body: JSON.stringify(payload),
         signal: controller.signal
       }
     );
-
-    clearTimeout(timeout);
 
     if (!response.ok) {
       return answer("Не получилось получить ответ. Попробуй ещё раз.");
@@ -99,5 +94,7 @@ export default async function handler(req, res) {
     return answer(
       "ChatGPT сейчас отвечает слишком долго. Попробуй ещё раз."
     );
+  } finally {
+    clearTimeout(timeout);
   }
 }
