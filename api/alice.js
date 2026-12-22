@@ -26,40 +26,40 @@ export default async function handler(req, res) {
     });
   };
 
+  // Новая сессия — забываем предыдущий разговор
   if (session.new) {
     return answer("Привет! Я ChatGPT. О чём поговорим?");
   }
 
   if (!command) {
-    return answer("Я слушаю тебя. Что хочешь узнать?");
+    return answer(
+      "Я слушаю тебя. Что хочешь узнать?",
+      state.response_id || null
+    );
   }
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 3900);
 
   try {
-    const isContinue = /^(продолжи|продолжай|дальше|расскажи подробнее|ещё)$/i.test(command);
-
     const payload = {
       model: "gpt-6-luna",
+
       instructions:
-        "Ты ChatGPT, голосовой помощник. " +
-        "Отвечай на русском языке естественно и дружелюбно. " +
-        "Отвечай содержательно, но учитывай ограничение времени голосового ответа. " +
-        "Обычно используй 2-5 предложений. " +
-        "Если вопрос требует подробного объяснения, дай первую законченную часть. " +
-        "Не обрывай предложения и не перечисляй слишком много деталей. " +
+        "Ты ChatGPT, голосовой помощник OpenAI. " +
+        "Отвечай на русском языке, естественно и дружелюбно. " +
+        "Обязательно учитывай весь предыдущий разговор. " +
+        "Помни вопросы пользователя и свои предыдущие ответы. " +
         "Если пользователь говорит продолжи, продолжай предыдущую мысль. " +
+        "Отвечай содержательно, но так, чтобы текст было удобно слушать. " +
         "Не используй Markdown, таблицы и специальные символы. " +
-        "Текст должен быть удобен для произношения.",
+        "Не повторяй уже сказанное без необходимости.",
 
-      input: isContinue
-        ? "Продолжи предыдущий ответ подробнее, не повторяя уже сказанное."
-        : command,
-
+      input: command,
       max_output_tokens: 300
     };
 
+    // Продолжаем предыдущий разговор
     if (state.response_id) {
       payload.previous_response_id = state.response_id;
     }
@@ -78,7 +78,10 @@ export default async function handler(req, res) {
     );
 
     if (!response.ok) {
-      return answer("Не получилось получить ответ. Попробуй ещё раз.");
+      return answer(
+        "Не получилось получить ответ. Попробуй ещё раз.",
+        state.response_id || null
+      );
     }
 
     const data = await response.json();
@@ -91,14 +94,18 @@ export default async function handler(req, res) {
       .trim();
 
     if (!text) {
-      return answer("Не удалось сформировать ответ.");
+      return answer(
+        "Не удалось сформировать ответ.",
+        state.response_id || null
+      );
     }
 
-    return answer(text, data.id);
+    return answer(text.slice(0, 1000), data.id);
 
   } catch (error) {
     return answer(
-      "Ответ формируется слишком долго. Попробуй задать вопрос немного короче."
+      "ChatGPT отвечает слишком долго. Попробуй ещё раз.",
+      state.response_id || null
     );
   } finally {
     clearTimeout(timeout);
